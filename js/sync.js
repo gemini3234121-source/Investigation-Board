@@ -16,7 +16,7 @@ function split(text) {
 /**
  * answer = true  → หน้านี้มีหน้าที่ตอบคำขอของคนอื่นและตามเก็บรูปที่ขาด (หน้าพื้นหลัง)
  */
-export function createSync({ broadcast, store, answer, onMove, onNew }) {
+export function createSync({ broadcast, store, answer, onMove, onNew, onPeek, onMine }) {
   const peer = uid();
   const inbox = new Map(); // ข้อความที่ยังมาไม่ครบ
   const seen = new Map(); // เวอร์ชันที่มีคนส่งแล้ว จะได้ไม่ส่งซ้ำ
@@ -47,20 +47,20 @@ export function createSync({ broadcast, store, answer, onMove, onNew }) {
     return queue;
   }
 
-  function sendItems(items) {
+  function sendItems(items, head = { op: 'put' }) {
     let batch = [];
     let size = 0;
     for (const item of items) {
       const len = JSON.stringify(item).length;
       if (batch.length && size + len > 3000) {
-        send({ op: 'put', items: batch });
+        send({ ...head, items: batch });
         batch = [];
         size = 0;
       }
       batch.push(item);
       size += len;
     }
-    if (batch.length) send({ op: 'put', items: batch });
+    if (batch.length) send({ ...head, items: batch });
   }
 
   const hello = () => {
@@ -71,7 +71,8 @@ export function createSync({ broadcast, store, answer, onMove, onNew }) {
 
   async function requestMissing() {
     if (!answer) return;
-    for (const e of store.items('shared')) {
+    const boards = ['shared', ...Object.keys(store.players()).map((id) => `p-${id}`)];
+    for (const e of boards.flatMap((b) => store.items(b))) {
       if (!e.img?.startsWith('local:')) continue;
       const hash = e.img.slice(6);
       if (Date.now() - (wanted.get(hash) || 0) < 15000) continue;
@@ -104,6 +105,10 @@ export function createSync({ broadcast, store, answer, onMove, onNew }) {
     } else if (m.op === 'pull' && m.to === peer && Array.isArray(m.ids)) {
       const mine = store.all('shared');
       sendItems(m.ids.map((id) => mine[id]).filter(Boolean));
+    } else if (m.op === 'peek') {
+      onPeek?.();
+    } else if (m.op === 'mine' && Array.isArray(m.items)) {
+      onMine?.(m);
     } else if (m.op === 'want' && answer) {
       const data = await getImage(m.hash);
       if (!data) return;
@@ -144,6 +149,7 @@ export function createSync({ broadcast, store, answer, onMove, onNew }) {
   return {
     hello,
     sendItems,
+    peek: () => send({ op: 'peek' }),
     move: (data) => broadcast.send({ op: 'move', ...data }).catch(() => {}),
     stop() {
       off?.();

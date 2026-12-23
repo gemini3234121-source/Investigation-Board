@@ -34,6 +34,14 @@ export function createStore(room) {
 
   const api = {
     onError: null,
+    // รายชื่อผู้เล่นที่ GM เคยได้รับกระดาน { id: ชื่อ }
+    players: () => read('players'),
+    addPlayer(id, name) {
+      const all = read('players');
+      if (all[id] === name) return;
+      write('players', { ...all, [id]: name });
+      emit('players');
+    },
     all: read,
     get: (board, id) => read(board)[id],
     items: (board) => Object.values(read(board)).filter((e) => !e.del && e.type !== 'link'),
@@ -67,7 +75,7 @@ export function createStore(room) {
   };
 
   window.addEventListener('storage', (ev) => {
-    for (const board of ['shared', 'mine']) if (ev.key === key(board)) emit(board);
+    if (ev.key?.startsWith(key(''))) emit(ev.key.slice(key('').length));
   });
 
   return api;

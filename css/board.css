@@ -273,3 +273,10 @@ legend { margin-bottom: 6px; padding: 0; font-weight: 600; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* ---------- GM ดูกระดานผู้เล่น (อ่านอย่างเดียว) ---------- */
+#peek { align-self: center; font: 600 14px Sarabun, sans-serif; padding: 6px 8px; border-radius: 3px; background: #f1e7cb; max-width: 220px; }
+body[data-peek] .actions,
+body[data-peek] .pin,
+body[data-peek] .tools [data-act="link"],
+body[data-peek] .connection button:not(.jump) { display: none; }

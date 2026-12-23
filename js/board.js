@@ -20,6 +20,7 @@ const WIDTH = { evidence: 232, theory: 290 };
 installTextures();
 const env = await connect();
 const store = createStore(env.room);
+const peeking = () => board.startsWith('p-'); // GM กำลังดูกระดานของผู้เล่น
 const sync = createSync({ broadcast: env.broadcast, store, answer: false, onMove: remoteMove });
 
 let board = 'shared';
@@ -282,7 +283,11 @@ function render() {
   $('empty-text').textContent =
     board === 'shared'
       ? 'กด “+ หลักฐาน” หรือลากของจากแฟ้มของฉันมาปักเป็นชิ้นแรก'
-      : 'ของในนี้เห็นแค่คุณคนเดียว กด “+ หลักฐาน” หรือ “+ สมมติฐาน” เพื่อเริ่มจด';
+      : 'ของในนี้เห็นได้แค่คุณและ GM กด “+ หลักฐาน” หรือ “+ สมมติฐาน” เพื่อเริ่มจด';
+  if (peeking()) {
+    $('empty-title').textContent = 'ผู้เล่นคนนี้ยังไม่มีอะไรบนกระดาน';
+    $('empty-text').textContent = 'ข้อมูลจะอัปเดตเมื่อผู้เล่นอยู่ในห้อง';
+  }
   drawYarn();
   renderTray();
 }
@@ -611,7 +616,7 @@ function openCard(id) {
     connections,
     onJump: jump,
     onCut: (linkIdToCut) => cutLink(linkIdToCut, name),
-    actions: [
+    actions: peeking() ? [] : [
       { label: 'ลบ', class: 'danger', run: () => remove(id) },
       { label: 'แก้ไข', run: () => editEntity(id) },
       name === 'shared'
@@ -671,7 +676,7 @@ viewport.addEventListener('pointermove', (ev) => {
     gesture.to = toWorld(ev.clientX, ev.clientY);
     markDrop(cardAt(ev.clientX, ev.clientY, gesture.id));
     drawYarn();
-  } else if (gesture.type === 'press' && far) {
+  } else if (gesture.type === 'press' && far && !peeking()) {
     const e = store.get(board, gesture.id);
     const card = cards.get(gesture.id);
     if (!alive(e) || !card) return;
@@ -771,7 +776,7 @@ viewport.addEventListener('pointercancel', (ev) => {
 
 viewport.addEventListener('click', (ev) => {
   const linkNode = ev.target.closest('[data-link]');
-  if (linkNode) return editLink(linkNode.dataset.link);
+  if (linkNode) return !peeking() && editLink(linkNode.dataset.link);
   const act = ev.target.closest('[data-act]');
   if (!act) return;
   const id = act.closest('.card').dataset.id;
@@ -799,7 +804,8 @@ document.addEventListener('keydown', (ev) => {
     ev.preventDefault();
     if (linkMode) pickForLink(id);
     else openCard(id);
-  } else if (ev.key === 'Delete') remove(id);
+  } else if (peeking()) return;
+  else if (ev.key === 'Delete') remove(id);
   else if (step) {
     ev.preventDefault();
     save(board, [{ ...e, x: e.x + step[0], y: e.y + step[1], pt: stamp(e.pt) }]);
@@ -874,7 +880,9 @@ function switchBoard(name) {
   gesture = null;
   selected = null;
   setLinkMode(false);
-  document.body.dataset.board = name;
+  document.body.dataset.board = peeking() ? 'mine' : name;
+  document.body.toggleAttribute('data-peek', peeking());
+  $('peek').value = peeking() ? name : '';
   for (const tab of document.querySelectorAll('.tab')) tab.setAttribute('aria-selected', tab.dataset.board === name);
   for (const card of cards.values()) card.node.remove();
   cards.clear();
@@ -883,6 +891,16 @@ function switchBoard(name) {
   render();
   loadView();
 }
+
+function renderPlayers() {
+  if (!env.isGM) return;
+  const options = Object.entries(store.players()).map(([id, name]) => new Option(`กระดานของ ${name}`, `p-${id}`));
+  $('peek').replaceChildren(new Option(options.length ? 'ดูกระดานผู้เล่น…' : 'รอกระดานผู้เล่น…', ''), ...options);
+  $('peek').value = peeking() ? board : '';
+  $('peek').hidden = false;
+}
+$('peek').addEventListener('change', (ev) => ev.target.value && switchBoard(ev.target.value));
+renderPlayers();
 
 for (const tab of document.querySelectorAll('.tab')) tab.addEventListener('click', () => switchBoard(tab.dataset.board));
 $('add-evidence').addEventListener('click', () => addEntity('evidence'));
@@ -901,7 +919,7 @@ $('close').hidden = !env.obr;
 $('demo').hidden = !!env.obr;
 
 store.onError = toast;
-store.onChange(scheduleRender);
+store.onChange((name) => (name === 'players' ? renderPlayers() : scheduleRender()));
 onImageSaved(scheduleRender);
 window.addEventListener('resize', scheduleRender);
 
@@ -928,6 +946,7 @@ if (env.obr) {
 await document.fonts.ready;
 switchBoard('shared');
 sync.hello();
+if (env.isGM) sync.peek();
 setTimeout(() => {
   if (board !== 'shared' || gesture || !cards.size) return;
   const r = viewport.getBoundingClientRect();

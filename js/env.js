@@ -9,16 +9,20 @@ export async function connect() {
     return {
       obr: null,
       room: 'local',
+      playerId: 'local',
+      isGM: false,
       name: 'ผู้สืบสวน',
       color: '#9e2b25',
       broadcast: { send: async () => {}, on: () => () => {} },
     };
   }
   await new Promise((resolve) => OBR.onReady(resolve));
-  const [name, color] = await Promise.all([OBR.player.getName(), OBR.player.getColor()]);
+  const [name, color, role, playerId] = await Promise.all([OBR.player.getName(), OBR.player.getColor(), OBR.player.getRole(), OBR.player.getId()]);
   return {
     obr: OBR,
     room: OBR.room.id,
+    playerId,
+    isGM: role === 'GM',
     name,
     color,
     broadcast: {
