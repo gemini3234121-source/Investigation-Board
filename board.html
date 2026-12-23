@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>กระดานสืบสวน</title>
+  <link rel="stylesheet" href="css/fonts.css">
+  <link rel="stylesheet" href="css/board.css">
+</head>
+<body data-board="shared">
+  <header class="rail">
+    <nav class="tabs" role="tablist" aria-label="เลือกกระดาน">
+      <button type="button" class="tab" role="tab" data-board="shared" aria-selected="true">กระดานรวม</button>
+      <button type="button" class="tab" role="tab" data-board="mine" aria-selected="false">กระดานของฉัน</button>
+    </nav>
+    <div class="actions">
+      <button type="button" id="add-evidence" class="add-evidence">+ หลักฐาน</button>
+      <button type="button" id="add-theory" class="add-theory">+ สมมติฐาน</button>
+      <button type="button" id="link-mode" aria-pressed="false">ผูกด้าย</button>
+    </div>
+    <p id="demo" hidden>โหมดทดลอง: ยังไม่ได้เปิดใน Owlbear จึงไม่ซิงก์กับใคร</p>
+    <div class="utility">
+      <button type="button" id="fit">ดูทั้งหมด</button>
+      <button type="button" id="backup">สำรองข้อมูล</button>
+      <button type="button" id="close">ปิดกระดาน</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div id="viewport">
+      <div id="world">
+        <div id="cards"></div>
+        <svg id="yarn" aria-hidden="true"></svg>
+        <div id="tags"></div>
+      </div>
+    </div>
+    <div id="empty" hidden>
+      <h2 id="empty-title"></h2>
+      <p id="empty-text"></p>
+    </div>
+    <p id="hint" hidden></p>
+    <aside id="tray">
+      <button type="button" id="tray-toggle" aria-expanded="false">แฟ้มของฉัน <span id="tray-count">0</span></button>
+      <ul id="tray-list"></ul>
+    </aside>
+    <div class="zoom">
+      <button type="button" id="zoom-out" aria-label="ซูมออก">−</button>
+      <button type="button" id="zoom-in" aria-label="ซูมเข้า">+</button>
+    </div>
+  </main>
+
+  <div id="toasts"></div>
+  <script type="module" src="js/board.js"></script>
+</body>
+</html>

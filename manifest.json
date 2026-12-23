@@ -1,0 +1,15 @@
+{
+  "name": "กระดานสืบสวน",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "description": "กระดานสืบสวนของทั้งตี้และของแต่ละคน ปักหลักฐาน ตั้งสมมติฐาน แล้วผูกด้ายแดง",
+  "icon": "/Investigation-Board/icon.svg",
+  "background_url": "/Investigation-Board/background.html",
+  "action": {
+    "title": "กระดานสืบสวน",
+    "icon": "/Investigation-Board/icon.svg",
+    "popover": "/Investigation-Board/index.html",
+    "width": 340,
+    "height": 440
+  }
+}
