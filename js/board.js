@@ -1,5 +1,5 @@
 // หน้ากระดาน: แสดงผล ลากวาง ผูกด้าย และย้ายของจากกระดานส่วนตัวขึ้นกระดานรวม
-import { connect, MODAL_ID } from './env.js';
+import { connect, recipients, MODAL_ID } from './env.js';
 import { createStore } from './store.js';
 import { createSync } from './sync.js';
 import { saveImage, getImage, onImageSaved } from './images.js';
@@ -373,63 +373,168 @@ function drawYarn() {
   }
 }
 
-// ---------------------------------------------------------------- แฟ้มของฉัน
+// ---------------------------------------------------------------- แฟ้มของฉัน และคลัง prop ของ GM
 
+const cardIdOf = (propId, target) => (target === 'shared' ? `s_k_${propId}` : `k_${propId}`);
+let drawer = null; // 'mine' | 'pool'
 let traySig = '';
+
 function renderTray() {
-  const tray = $('tray');
-  tray.hidden = board !== 'shared';
+  const open = drawer === 'mine' && board !== 'shared' ? null : drawer;
+  const own = store.items('mine').sort((a, b) => b.t - a.t);
+  const props = store.items('pool').sort((a, b) => b.t - a.t);
+  $('tray').hidden = peeking();
+  $('tab-mine').hidden = board !== 'shared';
+  $('tray-count').textContent = own.length;
+  $('pool-count').textContent = props.length;
+  $('tray').classList.toggle('open', !!open);
+  for (const name of ['mine', 'pool']) $(`tab-${name}`).setAttribute('aria-expanded', open === name);
+  if (!open || peeking()) return;
+
   const shared = store.all('shared');
-  const rows = store
-    .items('mine')
-    .sort((a, b) => b.t - a.t)
-    .map((e) => {
+  const rows = (open === 'mine' ? own : props).map((e) => {
+    const src = e.type === 'theory' ? null : resolveImage(e.img, scheduleRender);
+    let state = '';
+    if (open === 'pool') state = alive(store.get(board, cardIdOf(e.id, board))) ? 'same' : '';
+    else {
       const copy = shared[sharedIdOf(e.id, shared)];
-      const src = e.type === 'evidence' ? resolveImage(e.img, scheduleRender) : null;
-      return { e, src, state: !alive(copy) ? '' : fingerprintOf(copy) === fingerprintOf(e) ? 'same' : 'differs' };
-    });
-  $('tray-count').textContent = rows.length;
-  const sig = JSON.stringify(rows.map((r) => [r.e.id, r.e.title, r.e.type, !!r.src, r.state]));
+      if (alive(copy)) state = fingerprintOf(copy) === fingerprintOf(e) ? 'same' : 'differs';
+    }
+    return { e, src, state };
+  });
+  const players = store.players();
+  const sig = JSON.stringify([open, board, players, rows.map((r) => [r.e.id, r.e.t, !!r.src, r.state])]);
   if (sig === traySig) return;
   traySig = sig;
-  $('tray-list').replaceChildren(
-    ...(rows.length
-      ? rows.map(({ e, src, state }) =>
-          el(
-            'li',
-            { class: `slip ${e.type} paper-${e.paper}`, 'data-mine': e.id },
-            src ? el('img', { src, alt: '', draggable: 'false', referrerpolicy: 'no-referrer' }) : el('i', { class: 'mark', text: e.type === 'theory' ? '?' : '!' }),
-            el('div', {}, el('strong', { text: e.title }), el('small', { text: state === 'same' ? 'อยู่บนกระดานรวมแล้ว' : state ? 'ฉบับบนกระดานรวมต่างออกไป' : e.type === 'theory' ? 'สมมติฐาน' : 'หลักฐาน' })),
-            el('button', { type: 'button', text: state === 'same' ? 'ไปดู' : 'ปัก', onclick: () => (state === 'same' ? jump(sharedIdOf(e.id)) : share(e.id)) }),
-          ),
-        )
-      : [el('li', { class: 'none', text: 'ยังไม่มีอะไร จดหลักฐานหรือสมมติฐานไว้ที่ “กระดานของฉัน” แล้วลากจากตรงนี้ขึ้นกระดานรวม' })]),
+  $('tray-list').replaceChildren(...(open === 'mine' ? mineRows(rows) : poolRows(rows, players)));
+}
+
+function slip({ e, src }, data, note, ...buttons) {
+  return el(
+    'li',
+    { class: `slip ${e.type} paper-${e.paper}`, ...data },
+    src ? el('img', { src, alt: '', draggable: 'false', referrerpolicy: 'no-referrer' }) : el('i', { class: 'mark', text: e.type === 'theory' ? '?' : '!' }),
+    el('div', {}, el('strong', { text: e.title }), el('small', { text: note })),
+    buttons,
   );
 }
 
-$('tray-toggle').addEventListener('click', () => {
-  const open = $('tray').classList.toggle('open');
-  $('tray-toggle').setAttribute('aria-expanded', open);
-});
+function mineRows(rows) {
+  if (!rows.length) return [el('li', { class: 'none', text: 'ยังไม่มีอะไร จดหลักฐานหรือสมมติฐานไว้ที่ “กระดานของฉัน” แล้วลากจากตรงนี้ขึ้นกระดานรวม' })];
+  return rows.map((r) =>
+    slip(
+      r,
+      { 'data-mine': r.e.id },
+      r.state === 'same' ? 'อยู่บนกระดานรวมแล้ว' : r.state ? 'ฉบับบนกระดานรวมต่างออกไป' : r.e.type === 'theory' ? 'สมมติฐาน' : 'หลักฐาน',
+      el('button', { type: 'button', text: r.state === 'same' ? 'ไปดู' : 'ปัก', onclick: () => (r.state === 'same' ? jump(sharedIdOf(r.e.id)) : share(r.e.id)) }),
+    ),
+  );
+}
+
+function poolRows(rows, players) {
+  const ids = env.isGM ? [...new Set(['', ...Object.keys(players), ...rows.map((r) => r.e.to)])] : ['', env.pid];
+  const heading = (id) => (!id ? 'ส่วนรวม' : env.isGM ? `ส่วนตัว: ${players[id] || 'ผู้เล่น'}` : 'ส่วนตัวของคุณ');
+  const out = ids.flatMap((id) => {
+    const list = rows.filter((r) => r.e.to === id);
+    if (!list.length) return [];
+    return [
+      el('li', { class: 'group', text: heading(id) }),
+      ...list.map((r) =>
+        slip(
+          r,
+          { 'data-prop': r.e.id },
+          r.state ? 'อยู่บนกระดานนี้แล้ว' : 'กดเพื่อดู หรือลากไปปัก',
+          env.isGM && el('button', { type: 'button', text: 'แก้', onclick: () => editProp(r.e.id) }),
+          el('button', { type: 'button', text: r.state ? 'ไปดู' : 'ปัก', onclick: () => take(r.e.id, board) }),
+        ),
+      ),
+    ];
+  });
+  if (!out.length) out.push(el('li', { class: 'none', text: env.isGM ? 'ยังไม่มี prop กด “+ เพิ่ม prop” หรือคลิกขวาภาพบนแผนที่ แล้วเลือก “ส่งเป็นหลักฐาน”' : 'GM ยังไม่ได้ส่งหลักฐานมาให้' }));
+  if (env.isGM) out.push(el('li', { class: 'none' }, el('button', { type: 'button', text: '+ เพิ่ม prop', onclick: () => editProp() })));
+  return out;
+}
+
+async function editProp(id) {
+  const old = id && store.get('pool', id);
+  const out = await openForm({
+    type: 'evidence',
+    entity: old,
+    obr: env.obr,
+    recipients: await recipients(env, store),
+    heading: old ? 'แก้ prop ในคลัง' : 'เพิ่ม prop เข้าคลัง',
+    submitLabel: old ? 'บันทึก' : 'ส่งเข้าคลัง',
+    onRemove:
+      old &&
+      (async () => {
+        if (await confirmBox(`ถอน “${old.title}” ออกจากคลัง?`, 'ถอนคืน')) store.put('pool', [{ ...old, del: true, t: stamp(old.t) }]);
+      }),
+  });
+  if (out) store.put('pool', [{ ...out, id: id || uid(), type: 'prop', t: stamp(old?.t) }]);
+}
+
+/** หยิบ prop จากคลังไปปักเป็นหลักฐาน (คัดลอก ของในคลังยังอยู่) */
+async function take(propId, target, at) {
+  const p = store.get('pool', propId);
+  if (!alive(p)) return null;
+  const id = cardIdOf(propId, target);
+  const prev = store.get(target, id);
+  if (alive(prev)) {
+    if (target !== board) switchBoard(target);
+    if (at) toast('แผ่นนี้อยู่บนกระดานแล้ว');
+    else jump(id);
+    return id;
+  }
+  if (target === 'shared' && p.to && !(await confirmBox(`“${p.title}” เป็นของส่วนตัว ถ้าปักขึ้นกระดานรวม ทุกคนจะเห็น`, 'ปักเลย'))) return null;
+  const now = stamp(prev?.t, prev?.pt);
+  const spot = at || freeSpot(target, 'evidence');
+  save(target, [{ id, type: 'evidence', prop: true, title: p.title, detail: p.detail, img: p.img, paper: p.paper, by: env.name, ...spot, z: now, pt: now, t: now }]);
+  toast(target === 'shared' ? 'ปักขึ้นกระดานรวมแล้ว' : 'ปักลงกระดานของฉันแล้ว');
+  return id;
+}
+
+function previewProp(id) {
+  const p = store.get('pool', id);
+  if (!alive(p)) return;
+  openDetail(p, {
+    src: resolveImage(p.img),
+    connections: [],
+    actions: [
+      { label: 'ปักลงกระดานของฉัน', run: () => take(id, 'mine') },
+      { label: 'ปักขึ้นกระดานรวม', class: 'primary', run: () => take(id, 'shared') },
+    ],
+  });
+}
+
+for (const name of ['mine', 'pool']) {
+  $(`tab-${name}`).addEventListener('click', () => {
+    drawer = drawer === name ? null : name;
+    renderTray();
+  });
+}
 
 $('tray-list').addEventListener('pointerdown', (ev) => {
-  const slip = ev.target.closest('.slip');
-  if (!slip || ev.target.closest('button') || ev.button > 0) return;
+  const node = ev.target.closest('.slip');
+  if (!node || ev.target.closest('button') || ev.button > 0) return;
   ev.preventDefault();
   const start = { x: ev.clientX, y: ev.clientY };
-  const e = store.get('mine', slip.dataset.mine);
+  const propId = node.dataset.prop;
+  const e = propId ? store.get('pool', propId) : store.get('mine', node.dataset.mine);
+  const type = propId ? 'evidence' : e.type;
+  const target = propId ? board : 'shared';
+  const put = (at) => (propId ? take(propId, target, at) : share(e.id, at));
   let ghost = null;
   let theory = null;
 
   const move = (m) => {
     if (!ghost && Math.hypot(m.clientX - start.x, m.clientY - start.y) < 6) return;
     if (!ghost) {
-      ghost = el('div', { class: `ghost slip ${e.type} paper-${e.paper}` }, el('strong', { text: e.title }));
+      ghost = el('div', { class: `ghost slip ${type} paper-${e.paper}` }, el('strong', { text: e.title }));
       document.body.append(ghost);
     }
     ghost.style.left = `${m.clientX}px`;
     ghost.style.top = `${m.clientY}px`;
-    theory = e.type === 'evidence' ? theoryAt(m.clientX, m.clientY) : null;
+    theory = type === 'evidence' ? theoryAt(m.clientX, m.clientY) : null;
     markDrop(theory);
   };
 
@@ -438,20 +543,23 @@ $('tray-list').addEventListener('pointerdown', (ev) => {
     window.removeEventListener('pointerup', up);
     window.removeEventListener('pointercancel', up);
     markDrop(null);
-    if (!ghost) return;
+    if (!ghost) {
+      if (propId && m.type !== 'pointercancel') previewProp(propId);
+      return;
+    }
     ghost.remove();
     const under = document.elementFromPoint(m.clientX, m.clientY);
     if (m.type === 'pointercancel' || !under?.closest('#viewport')) return;
     if (theory) {
       // วางหลักฐานไว้ข้างสมมติฐาน จะได้ไม่บังกัน
-      const t = store.get('shared', theory);
-      const count = attachedEvidence(theory, 'shared').length;
-      const target = theory;
-      const sid = await share(e.id, { x: t.x + WIDTH.theory + 50, y: t.y + count * 70 });
-      if (sid) createLink(sid, target, 'shared');
+      const t = store.get(target, theory);
+      const count = attachedEvidence(theory, target).length;
+      const linkTo = theory;
+      const id = await put({ x: t.x + WIDTH.theory + 50, y: t.y + count * 70 });
+      if (id) createLink(id, linkTo, target);
     } else {
       const p = toWorld(m.clientX, m.clientY);
-      share(e.id, { x: p.x - WIDTH[e.type] / 2, y: p.y - 20 });
+      put({ x: p.x - WIDTH[type] / 2, y: p.y - 20 });
     }
   };
 
@@ -844,7 +952,7 @@ function remoteMove(m) {
 
 async function makeBackup() {
   const out = { app: 'detective-board', v: 1, images: {} };
-  for (const name of BOARDS) {
+  for (const name of env.isGM ? [...BOARDS, 'pool'] : BOARDS) {
     out[name] = Object.values(store.all(name)).filter((e) => !e.del);
     for (const e of out[name]) {
       if (!e.img?.startsWith('local:')) continue;
@@ -861,7 +969,7 @@ async function restore(backup) {
     if (typeof data === 'string' && data.startsWith('data:image/')) await saveImage(data);
   }
   let count = 0;
-  for (const name of BOARDS) {
+  for (const name of env.isGM ? [...BOARDS, 'pool'] : BOARDS) {
     const now = store.all(name);
     const list = (backup[name] || [])
       .map(sanitize)
@@ -919,7 +1027,11 @@ $('close').hidden = !env.obr;
 $('demo').hidden = !!env.obr;
 
 store.onError = toast;
-store.onChange((name) => (name === 'players' ? renderPlayers() : scheduleRender()));
+store.onChange((name) => {
+  if (name === 'players') renderPlayers();
+  scheduleRender();
+});
+if (env.isGM) $('tab-pool').firstChild.textContent = 'คลัง prop ';
 onImageSaved(scheduleRender);
 window.addEventListener('resize', scheduleRender);
 

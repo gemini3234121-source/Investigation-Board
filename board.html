@@ -41,7 +41,10 @@
     </div>
     <p id="hint" hidden></p>
     <aside id="tray">
-      <button type="button" id="tray-toggle" aria-expanded="false">แฟ้มของฉัน <span id="tray-count">0</span></button>
+      <div class="tray-tabs">
+        <button type="button" class="tray-tab" id="tab-mine" aria-expanded="false">แฟ้มของฉัน <span id="tray-count">0</span></button>
+        <button type="button" class="tray-tab" id="tab-pool" aria-expanded="false">จาก GM <span id="pool-count">0</span></button>
+      </div>
       <ul id="tray-list"></ul>
     </aside>
     <div class="zoom">

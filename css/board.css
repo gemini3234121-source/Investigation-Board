@@ -194,8 +194,10 @@ body[data-board="mine"] #viewport { background: var(--felt) #263f3d; }
 .zoom button { width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f1e5c3; font-size: 20px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45); }
 
 #tray { position: absolute; left: 22px; bottom: 22px; z-index: 4; display: flex; flex-direction: column-reverse; width: min(290px, calc(100% - 140px)); }
-#tray-toggle { align-self: flex-start; border: 0; border-radius: 4px 14px 4px 4px; padding: 9px 16px; background: var(--grain), #d9bb7f; font-family: Mali, sans-serif; font-weight: 700; box-shadow: 2px 5px 10px rgba(0, 0, 0, 0.45); }
-#tray-count { display: inline-block; min-width: 22px; margin-left: 4px; border-radius: 11px; background: #9e2b25; color: #fff; font-size: 12px; }
+.tray-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.tray-tab { border: 0; border-radius: 4px 14px 4px 4px; padding: 9px 12px; background: var(--grain), #d9bb7f; font-family: Mali, sans-serif; font-weight: 700; box-shadow: 2px 5px 10px rgba(0, 0, 0, 0.45); }
+.tray-tab[aria-expanded="true"] { background: var(--grain), #f6e7bd; }
+#tray-count, #pool-count { display: inline-block; min-width: 22px; margin-left: 4px; border-radius: 11px; background: #9e2b25; color: #fff; font-size: 12px; }
 #tray-list { display: none; flex-direction: column; gap: 7px; max-height: 46vh; overflow-y: auto; margin: 0 0 6px; padding: 10px; list-style: none; border-radius: 6px; background: var(--grain), #d9bb7f; box-shadow: 3px 8px 18px rgba(0, 0, 0, 0.5); }
 #tray.open #tray-list { display: flex; }
 .slip { display: flex; flex: none; align-items: center; gap: 9px; padding: 6px 8px; background: var(--grain), var(--paper); box-shadow: 1px 2px 4px rgba(40, 20, 0, 0.35); cursor: grab; touch-action: none; user-select: none; font-family: Mali, sans-serif; }
@@ -280,3 +282,15 @@ body[data-peek] .actions,
 body[data-peek] .pin,
 body[data-peek] .tools [data-act="link"],
 body[data-peek] .connection button:not(.jump) { display: none; }
+
+/* ---------- คลัง prop ---------- */
+#tray-list .group { font: 700 13px Mali, sans-serif; }
+#tray-list .none button { width: 100%; border: 1px solid #7d5f2e; border-radius: 3px; padding: 6px; background: #fff8e4; }
+.slip.prop img { object-fit: contain; }
+.from-prop .photo img { height: auto; max-height: 240px; object-fit: contain; }
+.field select { width: 100%; padding: 8px; border: 1px solid #a98d58; border-radius: 3px; background: #fffaee; font: 15px Mali, sans-serif; }
+body.give { display: block; overflow: auto; height: 100%; padding: 14px; background: #efe2bf; }
+.give ul { margin: 0; padding: 0; list-style: none; }
+.give li { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.give li img { flex: none; width: 52px; height: 52px; object-fit: contain; }
+.give > button { width: 100%; margin-top: 14px; padding: 10px; border: 0; border-radius: 4px; background: #a12d26; color: #fff6e3; }

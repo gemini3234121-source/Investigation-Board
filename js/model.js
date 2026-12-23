@@ -26,6 +26,12 @@ export function sanitize(e) {
     if (!ID.test(e.a || '') || !ID.test(e.b || '') || e.a === e.b) return null;
     return { ...base, a: e.a, b: e.b, kind: LINK_KINDS[e.kind] ? e.kind : 'rel', label: str(e.label, 40) };
   }
+  // ของในคลัง prop ของ GM: to = '' คือส่วนรวม ไม่อย่างนั้นเป็นรหัสผู้เล่น
+  if (e.type === 'prop') {
+    if (e.to && !ID.test(e.to)) return null;
+    const pic = e.del ? '' : str(e.img, 2000);
+    return { ...base, title: e.del ? '' : str(e.title, MAX_TITLE), detail: e.del ? '' : str(e.detail, MAX_DETAIL), img: isImageRef(pic) ? pic : '', paper: PAPERS.includes(e.paper) ? e.paper : 'aged', to: e.to || '' };
+  }
   if (e.type !== 'evidence' && e.type !== 'theory') return null;
   const img = str(e.img, 2000);
   return {
@@ -35,6 +41,7 @@ export function sanitize(e) {
     img: e.type === 'evidence' && isImageRef(img) ? img : '',
     paper: PAPERS.includes(e.paper) ? e.paper : 'aged',
     by: str(e.by, 60),
+    ...(e.type === 'evidence' && e.prop ? { prop: true } : {}),
     x: num(e.x),
     y: num(e.y),
     z: ts(e.z),
@@ -49,7 +56,7 @@ const contentOf = (e) => JSON.stringify(Object.keys(e).filter((k) => !POS.includ
 export function merge(a, b) {
   if (!a) return b;
   const content = b.t > a.t || (b.t === a.t && contentOf(b) > contentOf(a)) ? b : a;
-  if (content.type === 'link') return content;
+  if (content.type === 'link' || content.type === 'prop') return content;
   const bp = b.pt || 0;
   const ap = a.pt || 0;
   const pos = bp > ap || (bp === ap && `${b.x},${b.y}` > `${a.x},${a.y}`) ? b : a;

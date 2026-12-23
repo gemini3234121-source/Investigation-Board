@@ -16,7 +16,7 @@ function split(text) {
 /**
  * answer = true  → หน้านี้มีหน้าที่ตอบคำขอของคนอื่นและตามเก็บรูปที่ขาด (หน้าพื้นหลัง)
  */
-export function createSync({ broadcast, store, answer, onMove, onNew, onPeek, onMine }) {
+export function createSync({ broadcast, store, answer, onMove, onNew, onPeek, onMine, onPool, onPoolHello }) {
   const peer = uid();
   const inbox = new Map(); // ข้อความที่ยังมาไม่ครบ
   const seen = new Map(); // เวอร์ชันที่มีคนส่งแล้ว จะได้ไม่ส่งซ้ำ
@@ -71,7 +71,7 @@ export function createSync({ broadcast, store, answer, onMove, onNew, onPeek, on
 
   async function requestMissing() {
     if (!answer) return;
-    const boards = ['shared', ...Object.keys(store.players()).map((id) => `p-${id}`)];
+    const boards = ['shared', 'pool', ...Object.keys(store.players()).map((id) => `p-${id}`)];
     for (const e of boards.flatMap((b) => store.items(b))) {
       if (!e.img?.startsWith('local:')) continue;
       const hash = e.img.slice(6);
@@ -105,6 +105,11 @@ export function createSync({ broadcast, store, answer, onMove, onNew, onPeek, on
     } else if (m.op === 'pull' && m.to === peer && Array.isArray(m.ids)) {
       const mine = store.all('shared');
       sendItems(m.ids.map((id) => mine[id]).filter(Boolean));
+    } else if (m.op === 'pool' && Array.isArray(m.items)) {
+      onPool?.(m.items.filter(Boolean));
+      requestMissing();
+    } else if (m.op === 'pool-hello') {
+      onPoolHello?.(m);
     } else if (m.op === 'peek') {
       onPeek?.();
     } else if (m.op === 'mine' && Array.isArray(m.items)) {
@@ -149,6 +154,8 @@ export function createSync({ broadcast, store, answer, onMove, onNew, onPeek, on
   return {
     hello,
     sendItems,
+    sendPool: (items) => sendItems(items, { op: 'pool' }),
+    poolHello: (pid, name) => send({ op: 'pool-hello', pid, name }),
     peek: () => send({ op: 'peek' }),
     move: (data) => broadcast.send({ op: 'move', ...data }).catch(() => {}),
     stop() {

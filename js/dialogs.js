@@ -62,7 +62,7 @@ export function confirmBox(message, yes = 'ตกลง', no = 'ยกเลิ�
 }
 
 /** คืน { title, detail, img, paper } หรือ null ถ้ายกเลิก */
-export function openForm({ type, entity, obr }) {
+export function openForm({ type, entity, obr, heading, submitLabel, recipients, onRemove }) {
   const isEvidence = type === 'evidence';
   const noun = isEvidence ? 'หลักฐาน' : 'สมมติฐาน';
   const value = {
@@ -70,8 +70,11 @@ export function openForm({ type, entity, obr }) {
     paper: entity?.paper || PAPERS[Math.floor(Math.random() * PAPERS.length)],
   };
 
+  heading ||= `${entity ? 'แก้ไข' : 'เพิ่ม'}${noun}`;
+  if (recipients && entity?.to && !recipients.some(([v]) => v === entity.to)) recipients.push([entity.to, 'ส่วนตัว: ผู้เล่นที่ไม่อยู่ในห้อง']);
+
   return new Promise((resolve) => {
-    const d = dialog('form', `${entity ? 'แก้ไข' : 'เพิ่ม'}${noun}`, { backdropCloses: false });
+    const d = dialog('form', heading, { backdropCloses: false });
     let result = null;
     let busy = 0;
 
@@ -84,7 +87,9 @@ export function openForm({ type, entity, obr }) {
     detail.addEventListener('input', updateCount);
     updateCount();
 
-    const save = el('button', { type: 'submit', class: 'primary', text: entity ? 'บันทึก' : 'ปักขึ้นกระดาน' });
+    const save = el('button', { type: 'submit', class: 'primary', text: submitLabel || (entity ? 'บันทึก' : 'ปักขึ้นกระดาน') });
+    const to = recipients && el('select', {}, recipients.map(([value, text]) => el('option', { value, text })));
+    if (to) to.value = entity?.to || '';
 
     // ---------- ภาพ ----------
     const preview = el('div', { class: 'preview' });
@@ -154,7 +159,7 @@ export function openForm({ type, entity, obr }) {
             text: 'จากคลัง Owlbear',
             onclick: async () => {
               try {
-                const [picked] = await obr.assets.downloadImages(false);
+                const [picked] = await obr.assets.downloadImages(false, undefined, recipients ? 'PROP' : undefined);
                 if (!picked) return;
                 value.img = picked.image.url;
                 url.value = value.img;
@@ -184,12 +189,19 @@ export function openForm({ type, entity, obr }) {
     const form = el(
       'form',
       {},
-      el('h2', { text: `${entity ? 'แก้ไข' : 'เพิ่ม'}${noun}` }),
+      el('h2', { text: heading }),
+      to && el('label', { class: 'field' }, el('span', { text: 'ให้ใคร' }), to),
       el('label', { class: 'field' }, el('span', { text: isEvidence ? 'ชื่อหลักฐาน' : 'สมมติฐานว่า' }), title),
       isEvidence && picture,
       isEvidence && papers,
       el('label', { class: 'field' }, el('span', {}, 'รายละเอียด ', count), detail),
-      el('div', { class: 'row end' }, el('button', { type: 'button', text: 'ยกเลิก', onclick: () => d.close() }), save),
+      el(
+        'div',
+        { class: 'row end' },
+        onRemove && el('button', { type: 'button', class: 'danger', text: 'ถอนคืน', onclick: () => { d.close(); onRemove(); } }),
+        el('button', { type: 'button', text: 'ยกเลิก', onclick: () => d.close() }),
+        save,
+      ),
     );
 
     form.addEventListener('submit', (ev) => {
@@ -200,7 +212,7 @@ export function openForm({ type, entity, obr }) {
         title.focus();
         return;
       }
-      result = { title: title.value.trim(), detail: detail.value.trim(), img: value.img, paper: value.paper };
+      result = { title: title.value.trim(), detail: detail.value.trim(), img: value.img, paper: value.paper, ...(to && { to: to.value }) };
       d.close();
     });
     form.addEventListener('keydown', (ev) => ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && form.requestSubmit());

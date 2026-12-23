@@ -113,7 +113,7 @@ export function content(e, { src = null, chips = [], full = false, onImageError 
 export function paperClass(e, src) {
   const style = e.type === 'theory' ? 'theory' : e.paper;
   const layout = e.type === 'theory' ? '' : src !== null ? 'has-img' : e.detail ? 'textual' : 'textual title-only';
-  return `${e.type} paper-${style} ${layout}`;
+  return `${e.type} paper-${style} ${layout}${e.prop || e.type === 'prop' ? ' from-prop' : ''}`;
 }
 
 /** ห่อเนื้อหาด้วยกระดาษขอบไม่เรียบ */

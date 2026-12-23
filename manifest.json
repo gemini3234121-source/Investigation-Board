@@ -1,6 +1,6 @@
 {
   "name": "กระดานสืบสวน",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "manifest_version": 1,
   "description": "กระดานสืบสวนของทั้งตี้และของแต่ละคน ปักหลักฐาน ตั้งสมมติฐาน แล้วผูกด้ายแดง",
   "icon": "/Investigation-Board/icon.svg",
